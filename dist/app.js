@@ -76,11 +76,13 @@ async function loadContent() {
   } catch { if (!$('#postList').children.length) $('#postList').textContent = '안내 글을 불러오지 못했습니다.'; if (!$('#reviewGrid').children.length) $('#reviewGrid').textContent = '후기를 불러오지 못했습니다.'; }
 }
 function initNavigation() {
-  loadContent();
-  document.querySelectorAll('.board-tab').forEach(tab => tab.addEventListener('click', () => renderPosts(tab.dataset.filter)));
-  document.querySelectorAll('[data-category]').forEach(link => link.addEventListener('click', () => renderPosts(link.dataset.category)));
-  $('#boardSearch').addEventListener('input', event => { postSearchQuery = clean(event.target.value); visiblePostCount = 8; renderPosts(activePostCategory); });
-  $('#boardMore').addEventListener('click', () => { visiblePostCount += 8; renderPosts(activePostCategory); });
+  if ($('#postList')) {
+    loadContent();
+    document.querySelectorAll('.board-tab').forEach(tab => tab.addEventListener('click', () => renderPosts(tab.dataset.filter)));
+    document.querySelectorAll('[data-category]').forEach(link => link.addEventListener('click', () => renderPosts(link.dataset.category)));
+    $('#boardSearch').addEventListener('input', event => { postSearchQuery = clean(event.target.value); visiblePostCount = 8; renderPosts(activePostCategory); });
+    $('#boardMore').addEventListener('click', () => { visiblePostCount += 8; renderPosts(activePostCategory); });
+  }
   const menuToggle = $('#menuToggle'), nav = $('#nav');
   menuToggle.addEventListener('click', () => { const open = nav.classList.toggle('open'); menuToggle.setAttribute('aria-expanded', String(open)); menuToggle.setAttribute('aria-label', open ? '메뉴 닫기' : '메뉴 열기'); });
   nav.querySelectorAll('a').forEach(link => link.addEventListener('click', () => { nav.classList.remove('open'); menuToggle.setAttribute('aria-expanded', 'false'); }));

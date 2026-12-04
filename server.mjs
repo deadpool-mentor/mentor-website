@@ -16,6 +16,7 @@ const loginAttempts = new Map();
 if (!process.env.MENTOR_ADMIN_PASSWORD) console.log(`관리 화면 암호: ${password}`);
 const files = { '/': ['index.html','text/html; charset=utf-8'], '/index.html': ['index.html','text/html; charset=utf-8'], '/styles.css': ['styles.css','text/css; charset=utf-8'], '/app.js': ['app.js','text/javascript; charset=utf-8'], '/analytics.js': ['analytics.js','text/javascript; charset=utf-8'], '/catalog.json': ['catalog.json','application/json; charset=utf-8'], '/logo.svg': ['logo.svg','image/svg+xml'], '/admin': ['admin.html','text/html; charset=utf-8'], '/admin.js': ['admin.js','text/javascript; charset=utf-8'], '/articles/physical-education-cover.svg': ['articles/physical-education-cover.svg','image/svg+xml'], '/articles/physical-education-checklist.svg': ['articles/physical-education-checklist.svg','image/svg+xml'], '/articles/physical-education-consult.svg': ['articles/physical-education-consult.svg','image/svg+xml'], '/articles/mechanical-manager-cover.svg': ['articles/mechanical-manager-cover.svg','image/svg+xml'], '/articles/mechanical-manager-path.svg': ['articles/mechanical-manager-path.svg','image/svg+xml'], '/articles/mechanical-manager-consult.svg': ['articles/mechanical-manager-consult.svg','image/svg+xml'], '/share/home.jpg': ['share/home.jpg','image/jpeg'], '/share/physical-education.jpg': ['share/physical-education.jpg','image/jpeg'], '/share/mechanical-manager.jpg': ['share/mechanical-manager.jpg','image/jpeg'] };
 const isAllowedImage = source => /^\/uploads\/[a-f0-9]{32}\.(?:png|jpg|webp|gif)$/.test(source || '') || (source?.startsWith('/articles/') && files[source]?.[1] === 'image/svg+xml');
+const isTrackedPage = path => typeof path === 'string' && (path === '/' || path === '/calculator' || /^\/(?:posts|reviews)(?:\/\d+)?$/.test(path));
 function json(response, status, value) { response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); response.end(JSON.stringify(value)); }
 const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, character => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[character]);
 function cleanHtml(value) {
@@ -70,7 +71,29 @@ async function homePage(request) {
   const reviews = rows.filter(row => row.type === 'review').slice(0, 4).map(row => { const thumbnail = reviewThumbnail(row); const embeddedWatermark = isAllowedImage(row.cover_image); return `<a class="review${thumbnail ? ' review-has-thumb' : ''}" href="/reviews/${row.id}">${reviewCardImage(thumbnail, row.title, embeddedWatermark)}<span class="review-copy"><span class="review-category">${escapeHtml(row.category)}</span><h3>${escapeHtml(row.title)}</h3>${thumbnail ? '' : `<p>${escapeHtml(plain(row).replace(/\s+/g, ' ').slice(0,150))}</p>`}<small>${escapeHtml(row.created_at.slice(0,10))}</small></span></a>`; }).join('');
   const structured = { '@context':'https://schema.org', '@type':'WebSite', name:'정수멘토', url:`${origin}/`, inLanguage:'ko-KR', description:'학점은행제 학위·편입·자격증 안내와 학점계산기, 무료 학습계획표 상담' };
   const file = await readFile(resolve(assetDir, 'index.html'), 'utf8');
-  return file.replace('</head>', `<link rel="canonical" href="${escapeHtml(origin)}/"><link rel="alternate" type="application/rss+xml" title="정수멘토 교육과정 새 글" href="${escapeHtml(origin)}/feed.xml"><meta property="og:type" content="website"><meta property="og:site_name" content="정수멘토"><meta property="og:locale" content="ko_KR"><meta property="og:url" content="${escapeHtml(origin)}/"><meta property="og:title" content="정수멘토 | 나에게 맞는 학점은행제 플랜"><meta property="og:description" content="학점은행제 학위·편입·자격증 안내와 학점계산기, 무료 학습계획표 상담">${shareImageTags(origin, { path: '/share/home.jpg', type: 'image/jpeg', width: 1200, height: 630 }, '정수멘토 학점은행제 학위·편입·자격증 안내')}<script type="application/ld+json">${jsonLd(structured)}</script></head>`).replace('<div id="postList" class="post-list"></div>', `<div id="postList" class="post-list">${posts}</div>`).replace('<div class="review-grid" id="reviewGrid"></div>', `<div class="review-grid" id="reviewGrid">${reviews}</div>`);
+  return file.replace('</head>', `<link rel="canonical" href="${escapeHtml(origin)}/"><link rel="alternate" type="application/rss+xml" title="정수멘토 교육과정 새 글" href="${escapeHtml(origin)}/feed.xml"><meta property="og:type" content="website"><meta property="og:site_name" content="정수멘토"><meta property="og:locale" content="ko_KR"><meta property="og:url" content="${escapeHtml(origin)}/"><meta property="og:title" content="학점은행제 학점계산기·무료 학습설계 상담 | 정수멘토"><meta property="og:description" content="학점은행제 학점계산기로 이수 과목과 자격증의 예상 인정 학점을 확인하세요. 학위 취득·편입·자격증 목표에 맞춘 무료 학습계획표 상담을 신청할 수 있습니다.">${shareImageTags(origin, { path: '/share/home.jpg', type: 'image/jpeg', width: 1200, height: 630 }, '정수멘토 학점은행제 학위·편입·자격증 안내')}<script type="application/ld+json">${jsonLd(structured)}</script></head>`).replace('<div id="postList" class="post-list"></div>', `<div id="postList" class="post-list">${posts}</div>`).replace('<div class="review-grid" id="reviewGrid"></div>', `<div class="review-grid" id="reviewGrid">${reviews}</div>`);
+}
+async function calculatorPage(request) {
+  const origin = originUrl(request);
+  const url = `${origin}/calculator`;
+  const title = '학점은행제 학점계산기 | 정수멘토';
+  const description = '이수 과목, 전적대 학점, 자격증을 추가해 목표 학위까지 남은 전공·교양 학점을 확인하세요. 계산 결과를 무료 상담에 첨부할 수 있습니다.';
+  const homepage = await readFile(resolve(assetDir, 'index.html'), 'utf8');
+  const calculator = homepage.match(/<section\b[^>]*\bid="calculator"[\s\S]*?<\/section>/)[0]
+    .replace('<h2>목표까지 남은 학점,<br>검색해서 채워보세요</h2>', '<h1>학점은행제 학점계산기</h1>');
+  const consultation = homepage.match(/<section\b[^>]*\bid="consult"[\s\S]*?<\/section>/)[0];
+  const image = { path: '/share/home.jpg', type: 'image/jpeg', width: 1200, height: 630 };
+  const meta = `<link rel="canonical" href="${escapeHtml(url)}"><meta property="og:type" content="website"><meta property="og:site_name" content="정수멘토"><meta property="og:locale" content="ko_KR"><meta property="og:url" content="${escapeHtml(url)}"><meta property="og:title" content="${escapeHtml(title)}"><meta property="og:description" content="${escapeHtml(description)}">${shareImageTags(origin, image, '정수멘토 학점은행제 안내')}`;
+  return homepage
+    .replace(/<title>[^<]+<\/title>/, `<title>${escapeHtml(title)}</title>`)
+    .replace(/<meta name="description" content="[^"]*">/, `<meta name="description" content="${escapeHtml(description)}">`)
+    .replace('</head>', `${meta}</head>`)
+    .replaceAll('href="#top"', 'href="/"')
+    .replaceAll('href="#courses"', 'href="/#courses"')
+    .replaceAll('href="#board"', 'href="/posts"')
+    .replaceAll('href="#reviews"', 'href="/reviews"')
+    .replace('<a href="/calculator">학점계산기</a>', '<a href="/calculator" aria-current="page">학점계산기</a>')
+    .replace(/<main id="top">[\s\S]*?<\/main>/, () => `<main id="top">${calculator}\n${consultation}</main>`);
 }
 function articlePage(request, row) {
   const url = `${originUrl(request)}/${row.type === 'review' ? 'reviews' : 'posts'}/${row.id}`;
@@ -169,8 +192,8 @@ createServer(async (request, response) => {
     const path = requestedUrl.pathname;
     const host = request.headers.host?.toLowerCase().split(':')[0];
     const otherPublicHost = ['mentor-website-lm8r.onrender.com', 'www.eduonplan.co.kr'].includes(host);
-    if (['GET', 'HEAD'].includes(request.method) && (otherPublicHost || path === '/index.html')) {
-      const canonicalPath = path === '/index.html' ? '/' : path;
+    if (['GET', 'HEAD'].includes(request.method) && (otherPublicHost || ['/index.html', '/calculator/'].includes(path))) {
+      const canonicalPath = path === '/index.html' ? '/' : path === '/calculator/' ? '/calculator' : path;
       response.writeHead(301, { Location: `${otherPublicHost ? officialSiteOrigin : ''}${canonicalPath}${requestedUrl.search}`, 'Cache-Control': 'public, max-age=3600' });
       return response.end();
     }
@@ -188,6 +211,11 @@ createServer(async (request, response) => {
       await storage.putImage(name, file, String(request.headers['content-type'] || '').split(';')[0]);
       return json(response, 201, { url: `/uploads/${name}` });
     }
+    if (['GET', 'HEAD'].includes(request.method) && path === '/calculator') {
+      const page = request.method === 'GET' ? await calculatorPage(request) : undefined;
+      response.writeHead(200, { 'Content-Type':'text/html; charset=utf-8', 'Cache-Control':'public, max-age=60' });
+      return response.end(page);
+    }
     if (request.method === 'GET' && ['/posts', '/reviews'].includes(path)) {
       const rows = await storage.listPublishedContent();
       response.writeHead(200, { 'Content-Type':'text/html; charset=utf-8', 'Cache-Control':'public, max-age=60' }); return response.end(archivePage(request, rows, path === '/reviews' ? 'review' : 'post'));
@@ -204,7 +232,7 @@ createServer(async (request, response) => {
     }
     if (request.method === 'GET' && path === '/sitemap.xml') {
       const rows = await storage.listPublishedContent();
-      const pages = [{ url: `${originUrl(request)}/` }, { url: `${originUrl(request)}/posts` }, ...(rows.some(row => row.type === 'review') ? [{ url: `${originUrl(request)}/reviews` }] : []), ...rows.map(row => ({ url: `${originUrl(request)}/${row.type === 'review' ? 'reviews' : 'posts'}/${row.id}`, date: row.updated_at }))];
+      const pages = [{ url: `${originUrl(request)}/` }, { url: `${originUrl(request)}/posts` }, { url: `${originUrl(request)}/calculator` }, ...(rows.some(row => row.type === 'review') ? [{ url: `${originUrl(request)}/reviews` }] : []), ...rows.map(row => ({ url: `${originUrl(request)}/${row.type === 'review' ? 'reviews' : 'posts'}/${row.id}`, date: row.updated_at }))];
       response.writeHead(200, { 'Content-Type':'application/xml; charset=utf-8' }); return response.end(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${pages.map(page => `<url><loc>${escapeHtml(page.url)}</loc>${page.date ? `<lastmod>${page.date.slice(0,10)}</lastmod>` : ''}</url>`).join('')}</urlset>`);
     }
     if (request.method === 'GET' && path === '/feed.xml') {
@@ -217,11 +245,11 @@ createServer(async (request, response) => {
       if (!sameOrigin(request)) return json(response, 403, { error: 'Forbidden' });
       if (authorized(request) || cookieValue(request, 'mentor_analytics_excluded') === '1' || /bot|crawler|spider|preview|kakaoscrap|facebookexternalhit/i.test(request.headers['user-agent'] || '')) { response.writeHead(204); return response.end(); }
       const data = await readBody(request, 500), viewedPath = String(data.path || '');
-      if (!/^\/$|^\/(?:posts|reviews)(?:\/\d+)?$/.test(viewedPath)) return json(response, 400, { error: 'Invalid page' });
+      if (!isTrackedPage(viewedPath)) return json(response, 400, { error: 'Invalid page' });
       const allowedSources = new Set(['direct','google','naver','daum','bing','kakao','instagram','facebook','youtube','other-site','other-campaign','unknown']);
       const source = allowedSources.has(data.source) ? data.source : 'unknown';
       const sourceDomain = /^[a-z0-9.-]{1,100}$/.test(data.source_domain || '') ? data.source_domain : '';
-      const landingPath = /^\/$|^\/(?:posts|reviews)(?:\/\d+)?$/.test(data.landing_path || '') ? data.landing_path : viewedPath;
+      const landingPath = isTrackedPage(data.landing_path || '') ? data.landing_path : viewedPath;
       const existingId = cookieValue(request, 'mentor_visitor');
       const visitorId = /^[a-f0-9]{32}$/.test(existingId) ? existingId : randomBytes(16).toString('hex');
       await storage.recordPageView({ day: koreaDay(), path: viewedPath, visitor_hash: visitorHash(visitorId), source, source_domain: sourceDomain, landing_path: landingPath });
@@ -233,7 +261,7 @@ createServer(async (request, response) => {
       if (authorized(request) || cookieValue(request, 'mentor_analytics_excluded') === '1' || /bot|crawler|spider|preview|kakaoscrap|facebookexternalhit/i.test(request.headers['user-agent'] || '')) { response.writeHead(204); return response.end(); }
       const data = await readBody(request, 500);
       const clickedPath = String(data.path || '');
-      if (!/^\/$|^\/(?:posts|reviews)(?:\/\d+)?$/.test(clickedPath) || !['kakao', 'consult'].includes(data.target)) return json(response, 400, { error: 'Invalid click' });
+      if (!isTrackedPage(clickedPath) || !['kakao', 'consult'].includes(data.target)) return json(response, 400, { error: 'Invalid click' });
       const existingId = cookieValue(request, 'mentor_visitor');
       const visitorId = /^[a-f0-9]{32}$/.test(existingId) ? existingId : randomBytes(16).toString('hex');
       await storage.recordCtaClick({ day: koreaDay(), path: clickedPath, target: data.target, visitor_hash: visitorHash(visitorId) });

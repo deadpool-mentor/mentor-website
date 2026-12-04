@@ -1,5 +1,5 @@
 const trackedPath = location.pathname;
-if (trackedPath === '/' || /^\/(?:posts|reviews)(?:\/\d+)?$/.test(trackedPath)) {
+if (trackedPath === '/' || trackedPath === '/calculator' || /^\/(?:posts|reviews)(?:\/\d+)?$/.test(trackedPath)) {
   if (/^\/(?:posts|reviews)\/\d+$/.test(trackedPath)) {
     try { sessionStorage.setItem('mentor_last_article', JSON.stringify({ path: trackedPath, at: Date.now() })); } catch {}
   }
